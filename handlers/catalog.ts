@@ -4,6 +4,8 @@ import { withCors } from "../utils/withCors.ts";
 import { toBase64 } from "../utils/misc.ts";
 import { getSeedboxFiles } from "../utils/getSeedboxFiles.ts";
 import { isAVideoFile } from "../utils/misc.ts";
+import { parseName } from "../utils/parseName.ts";
+import { getTmdbData } from "../services/tmdb.ts";
 
 export async function catalogHandler(cfg: Config, search?: string): Promise<Response> {
   logger.info("📋 Catalog request");
@@ -23,16 +25,37 @@ export async function catalogHandler(cfg: Config, search?: string): Promise<Resp
     groups.has(folder) || groups.set(folder, []);
     groups.get(folder)!.push(name);
   }
-  groups.delete('_root');
 
-  let metas = Array.from(groups.entries())
-    .filter(([_folder, names]) => names.some(isAVideoFile))
-    .map(([folder, _names]) => ({
+  // New logic to handle parsing and fetching data
+  const folderMetas = new Map<string, any>();
+  for (const [folder, names] of groups.entries()) {
+    if (folder === '_root') continue;
+
+    const mainFile = names.find(isAVideoFile);
+    if (!mainFile) continue;
+
+    const parsed = parseName(folder);
+    let meta: any = {
       id: `sb:${folder}`,
       type: "other",
-      name: folder === '_root' ? '[Root]' : folder,
+      name: folder,
       poster: "https://placehold.co/100x100?text=Folder",
-    }));
+    };
+
+    // Fetch TMDb data if a title was parsed
+    if (Deno.env.get("TMDB_API_KEY") && parsed.title) {
+      const tmdbType = parsed.type === "movie" ? "movie" : "tv";
+      const tmdbData = await getTmdbData(parsed.title, tmdbType);
+      if (tmdbData) {
+        meta.poster = `https://image.tmdb.org/t/p/w500${tmdbData.poster_path}`;
+        meta.background = `https://image.tmdb.org/t/p/original${tmdbData.backdrop_path}`;
+        meta.description = tmdbData.overview;
+      }
+    }
+    folderMetas.set(folder, meta);
+  }
+
+  let metas = Array.from(folderMetas.values());
 
   if (search) {
     const rawTerm = search;

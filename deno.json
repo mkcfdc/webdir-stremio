@@ -1,9 +1,10 @@
 {
   "tasks": {
-    "dev": "PORT=8080 deno run --watch --allow-env --allow-net main.ts"
+    "dev": "PORT=8080 deno run --watch --allow-env --env-file=.env --allow-net main.ts"
   },
   "imports": {
     "@std/log": "jsr:@std/log@^0.224.14",
-    "cheerio": "npm:cheerio@^1.1.2"
+    "cheerio": "npm:cheerio@^1.1.2",
+    "parse-torrent-name": "npm:parse-torrent-name@^0.5.4"
   }
 }

@@ -6,7 +6,8 @@
     "jsr:@std/io@~0.225.2": "0.225.2",
     "jsr:@std/log@~0.224.14": "0.224.14",
     "npm:cheerio@*": "1.1.2",
-    "npm:cheerio@^1.1.2": "1.1.2"
+    "npm:cheerio@^1.1.2": "1.1.2",
+    "npm:parse-torrent-name@~0.5.4": "0.5.4"
   },
   "jsr": {
     "@std/fmt@1.0.8": {
@@ -130,6 +131,9 @@
         "boolbase"
       ]
     },
+    "parse-torrent-name@0.5.4": {
+      "integrity": "sha512-digWcT7Zp/oZX8I7iTQSfWd3z3C/0zszo/xYQsmogO2a6XDU0sTlQXYffHRhuwXNivBvMB8mS+EAwciyyVBlGQ=="
+    },
     "parse5-htmlparser2-tree-adapter@7.1.0": {
       "integrity": "sha512-ruw5xyKs6lrpo9x9rCZqZZnIUntICjQAd0Wsmp396Ul9lN/h+ifgVV1x1gZHi8euej6wTfpqX8j+BFQxF0NS/g==",
       "dependencies": [
@@ -168,7 +172,8 @@
   "workspace": {
     "dependencies": [
       "jsr:@std/log@~0.224.14",
-      "npm:cheerio@^1.1.2"
+      "npm:cheerio@^1.1.2",
+      "npm:parse-torrent-name@~0.5.4"
     ]
   }
 }
