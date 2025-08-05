@@ -1,7 +1,8 @@
+import { directoryCache, getSeedboxFiles, CACHE_TTL } from "../utils/getSeedboxFiles.ts";
+
 import { logger } from "../utils/logger.ts";
 import type { Config } from "../utils/parseUserConfig.ts";
 import { toBase64 } from "../utils/misc.ts";
-import { getSeedboxFiles } from "../utils/getSeedboxFiles.ts";
 import { withCors } from "../utils/withCors.ts";
 
 export async function metaHandler(cfg: Config, id: string): Promise<Response> {
@@ -11,20 +12,29 @@ export async function metaHandler(cfg: Config, id: string): Promise<Response> {
       ? `Basic ${toBase64(`${cfg.username}:${cfg.password}`)}`
       : undefined;
 
+  let allFiles = [];
+  const cacheEntry = directoryCache.get(cfg.dashboardUrl);
+
+  if (cacheEntry && Date.now() - cacheEntry.timestamp < CACHE_TTL) {
+    logger.debug("⚡️ Meta handler using cached file list!");
+    allFiles = cacheEntry.files;
+  } else {
+    logger.debug("🐌 Meta handler cache miss, crawling...");
+    allFiles = await getSeedboxFiles(cfg.dashboardUrl, auth);
+  }
+
   const folder = id.replace(/^sb:/, '');
-  const files = await getSeedboxFiles(cfg.dashboardUrl, auth);
-  const entries = files.filter(f => {
+  const entries = allFiles.filter(f => {
     const rel = f.url.replace(cfg.dashboardUrl.replace(/\/+$/, ""), "");
-    return rel.startsWith(`/${folder}/`) || (folder === '_root' && !rel.includes('/'));
+    const pathParts = rel.split('/').filter(Boolean);
+    const fileFolder = pathParts.length > 1 ? pathParts[0] : '_root';
+    return fileFolder === folder;
   });
 
   const videos = entries.map(f => {
-    const rel = f.url.replace(cfg.dashboardUrl.replace(/\/+$/, ""), "");
-    const parts = rel.split('/').filter(Boolean);
-    const name = parts.slice(-1)[0];
     return {
-      id: `sb:${folder}:${encodeURIComponent(name)}`,
-      title: name,
+      id: `sb:${folder}:${encodeURIComponent(f.name)}`,
+      title: f.name,
     };
   })
   .sort((a, b) => a.title.localeCompare(b.title));

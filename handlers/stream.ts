@@ -12,8 +12,9 @@ export async function streamHandler(cfg: Config, id: string): Promise<Response> 
       : undefined;
 
   // id = sb:<folder>:<filename>
-  const [, _folder, enc] = id.split(':');
-  const filename = decodeURIComponent(enc);
+  const idParts = id.split(':');
+  // Rejoin parts after the second one to handle filenames with colons
+  const filename = decodeURIComponent(idParts.slice(2).join(':'));
 
   const entry = directoryCache.get(cfg.dashboardUrl);
   let url: string | undefined;

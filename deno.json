@@ -3,7 +3,7 @@
     "dev": "PORT=8080 deno run --watch --allow-env --allow-net main.ts"
   },
   "imports": {
-    "@b-fuze/deno-dom": "jsr:@b-fuze/deno-dom@^0.1.56",
-    "@std/log": "jsr:@std/log@^0.224.14"
+    "@std/log": "jsr:@std/log@^0.224.14",
+    "cheerio": "npm:cheerio@^1.1.2"
   }
 }
