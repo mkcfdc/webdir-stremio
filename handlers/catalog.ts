@@ -35,7 +35,7 @@ export async function catalogHandler(cfg: Config, search?: string): Promise<Resp
     if (!mainFile) continue;
 
     const parsed = parseName(folder);
-    let meta: any = {
+    const meta: any = {
       id: `sb:${folder}`,
       type: "other",
       name: folder,
@@ -43,9 +43,9 @@ export async function catalogHandler(cfg: Config, search?: string): Promise<Resp
     };
 
     // Fetch TMDb data if a title was parsed
-    if (Deno.env.get("TMDB_API_KEY") && parsed.title) {
+    if (Deno.env.get("TMDB_API_KEY") && parsed.parsed.title) {
       const tmdbType = parsed.type === "movie" ? "movie" : "tv";
-      const tmdbData = await getTmdbData(parsed.title, tmdbType);
+      const tmdbData = await getTmdbData(parsed.parsed.title, tmdbType);
       if (tmdbData) {
         meta.poster = `https://image.tmdb.org/t/p/w500${tmdbData.poster_path}`;
         meta.background = `https://image.tmdb.org/t/p/original${tmdbData.backdrop_path}`;
