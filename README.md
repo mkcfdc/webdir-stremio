@@ -1,0 +1,1 @@
+Mini Stremio addon for adding url directories to Stremio. Very simple, great for Seedboxes.
