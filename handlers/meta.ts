@@ -82,6 +82,5 @@ export async function metaHandler(cfg: Config, id: string): Promise<Response> {
     }
   }
 
-  // The final response should have the meta object at the top level
   return withCors(JSON.stringify({ meta }));
 }

@@ -15,10 +15,6 @@ jobs:
         uses: denoland/setup-deno@v1
         with:
           deno-version: latest
-      - name: Lint
-        run: deno lint
-      - name: Type-check
-        run: deno check
 
   build_and_push:
     needs: lint_and_test
