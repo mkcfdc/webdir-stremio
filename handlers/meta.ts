@@ -34,7 +34,7 @@ export async function metaHandler(cfg: Config, id: string): Promise<Response> {
   });
 
   const videos = entries.map(f => {
-    // Parse the name for each individual file
+
     const { formattedTitle } = parseName(f.name);
     return {
       id: `sb:${folder}:${encodeURIComponent(f.name)}`,
@@ -43,7 +43,6 @@ export async function metaHandler(cfg: Config, id: string): Promise<Response> {
   })
     .sort((a, b) => a.title.localeCompare(b.title));
 
-  // Determine the name and parse the folder title once
   const firstEntry = entries[0];
   let metaName = folder === '_root' ? '[Root]' : folder;
   let parsedNameFromFolder;

@@ -16,7 +16,7 @@ export async function getTmdbData(query: string, type: "movie" | "tv") {
       return null;
     }
     const data = await response.json();
-    return data.results[0] || null; // Return the first result
+    return data.results[0] || null; 
   } catch (error) {
     logger.error(`Error fetching from TMDb for ${query}`, { error });
     return null;

@@ -19,14 +19,7 @@ export const MAX_CRAWL_DEPTH = 3;
 export const directoryCache = new Map<string, CacheEntry>();
 export const CACHE_TTL = 5 * 60 * 1000; // 5 minutes in ms
 
-/**
- * Recursively crawls a web directory (like a seedbox listing) to find video files.
- * @param url The starting URL to crawl.
- * @param authHeader The Authorization header string, if required.
- * @param depth The current recursion depth.
- * @param visited A set of already visited URLs to prevent infinite loops.
- * @returns A promise that resolves to an array of found files.
- */
+
 export async function getSeedboxFiles(
   url: string,
   authHeader?: string,
@@ -88,11 +81,9 @@ export async function getSeedboxFiles(
         const dateStr = cells.eq(1).text().trim();
         let mtime = Date.parse(dateStr);
 
-        // Check if Date.parse() failed (it returns NaN).
         if (isNaN(mtime)) {
-          // You can uncomment the log below to see exactly what date strings are failing.
           // logger.warn(`Could not parse date string: "${dateStr}"`, { url: targetUrl });
-          mtime = 0; // Use a default/fallback value.
+          mtime = 0; 
         }
 
         found.push({ name, url: targetUrl, mtime });

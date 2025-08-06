@@ -26,7 +26,6 @@ export async function catalogHandler(cfg: Config, search?: string): Promise<Resp
     groups.get(folder)!.push(name);
   }
 
-  // New logic to handle parsing and fetching data
   const folderMetas = new Map<string, any>();
   for (const [folder, names] of groups.entries()) {
     if (folder === '_root') continue;
