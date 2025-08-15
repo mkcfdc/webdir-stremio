@@ -4,39 +4,35 @@ import { toBase64 } from "../utils/misc.ts";
 import { getSeedboxFiles, directoryCache, CACHE_TTL } from "../utils/getSeedboxFiles.ts";
 import { withCors } from "../utils/withCors.ts";
 
-// Define the structure of a stream response
 interface Stream {
   title: string;
   url: string;
 }
 
-// Define the structure of the stream response
 interface StreamResponse {
   streams: Stream[];
 }
 
-// Base URL for the proxy endpoint (e.g., your server's public URL)
 const PROXY_BASE_URL = Deno.env.get("PROXY_BASE_URL") || "http://localhost:8080";
 
-// Generate proxied URL for the proxy handler
 function getProxiedUrl(encoded: string, filename: string): string {
   return `${PROXY_BASE_URL}/${encoded}/proxy/${encodeURIComponent(filename)}`;
 }
 
-// Stream handler: Returns metadata with a proxied URL
 export async function streamHandler(cfg: Config, encoded: string, id: string): Promise<Response> {
   logger.info("▶️ Processing stream request", { id });
 
-  // Generate Basic Auth header for seedbox if credentials are provided
   const auth = cfg.username && cfg.password
     ? `Basic ${toBase64(`${cfg.username}:${cfg.password}`)}`
     : undefined;
 
-  // Parse ID: format is sb:<folder>:<filename>
   const idParts = id.split(":");
+  if (idParts.length < 3) {
+    logger.warn("Invalid stream ID format", { id });
+    return withCors(JSON.stringify({ streams: [] } as StreamResponse), 400);
+  }
   const filename = decodeURIComponent(idParts.slice(2).join(":"));
 
-  // Check cache for file URL
   let internalUrl: string | undefined;
   const cacheEntry = directoryCache.get(cfg.dashboardUrl);
   if (cacheEntry && Date.now() - cacheEntry.timestamp < CACHE_TTL) {
@@ -44,12 +40,18 @@ export async function streamHandler(cfg: Config, encoded: string, id: string): P
     internalUrl = cacheEntry.fileMap[filename];
   }
 
-  // Fallback to full crawl if cache miss or file not found
   if (!internalUrl) {
     logger.debug("🐌 Cache miss, fetching files...");
-    const files = await getSeedboxFiles(cfg.dashboardUrl, auth);
-    const match = files.find((file) => file.name === filename);
-    internalUrl = match?.url;
+    try {
+      const files = await getSeedboxFiles(cfg.dashboardUrl, auth);
+      const match = files.find((file) => file.name === filename);
+      internalUrl = match?.url;
+    } catch (error) {
+      const errorDetails = error instanceof Error ? { message: error.message, stack: error.stack } : { error: String(error) };
+      logger.error("Failed to fetch files during stream request", { ...errorDetails });
+      // Return a 502 Bad Gateway as we failed to talk to the upstream server
+      return withCors(JSON.stringify({ error: "Upstream server error" }), 502);
+    }
   }
 
   // Return 404 if file is not found
@@ -65,70 +67,105 @@ export async function streamHandler(cfg: Config, encoded: string, id: string): P
   return withCors(JSON.stringify(response));
 }
 
-export async function proxyHandler(cfg: Config, filename: string): Promise<Response> {
+export async function proxyHandler(req: Request, cfg: Config, filename: string): Promise<Response> {
+
+  if (!filename || filename === "undefined") {
+    logger.error("Proxy handler called with invalid filename.", {
+      receivedFilename: filename,
+      url: req.url,
+    });
+    return new Response("Bad Request: Filename is missing.", { status: 400 });
+  }
+
   logger.info("📡 Proxying file request", { filename });
 
-  // Generate Basic Auth header for seedbox if credentials are provided
   const auth = cfg.username && cfg.password
     ? `Basic ${toBase64(`${cfg.username}:${cfg.password}`)}`
     : undefined;
 
-  // Decode the filename
   const decodedFilename = decodeURIComponent(filename);
 
-  // Check cache for file URL
+  // Get the internal URL from cache or by fetching
   let internalUrl: string | undefined;
   const cacheEntry = directoryCache.get(cfg.dashboardUrl);
   if (cacheEntry && Date.now() - cacheEntry.timestamp < CACHE_TTL) {
-    logger.info("⚡️ Using cached file map for proxy");
     internalUrl = cacheEntry.fileMap[decodedFilename];
   } else {
     logger.info("🐌 Cache miss, fetching files for proxy...");
-    const files = await getSeedboxFiles(cfg.dashboardUrl, auth);
-    const match = files.find((file) => file.name === decodedFilename);
-    internalUrl = match?.url;
+    try {
+      const files = await getSeedboxFiles(cfg.dashboardUrl, auth);
+      const match = files.find((file) => file.name === decodedFilename);
+      internalUrl = match?.url;
+    } catch (error) {
+       const errorDetails = error instanceof Error ? { message: error.message, stack: error.stack } : { error: String(error) };
+       logger.error("Failed to fetch files during proxy request", { ...errorDetails });
+       return new Response("Bad Gateway: Could not contact upstream server.", { status: 502 });
+    }
   }
 
-  // Return 404 if file not found
   if (!internalUrl) {
     logger.warn("File not found to proxy", { filename: decodedFilename });
     return new Response("File not found", { status: 404 });
   }
 
-  // Fetch the file from the internal URL
-  try {
-    const headers: Record<string, string> = {
-      "Accept-Encoding": "identity", // Prevent compression issues
-      "Connection": "keep-alive",
-    };
-    if (auth) {
-      headers["Authorization"] = auth;
-    }
+  // Prepare headers to send to the upstream server
+  const upstreamHeaders = new Headers();
+  if (auth) {
+    upstreamHeaders.set("Authorization", auth);
+  }
 
-    const response = await fetch(internalUrl, { headers, cache: "no-store", });
-    if (!response.ok) {
+  // Forward the Range header from the client
+  const range = req.headers.get("range");
+  if (range) {
+    upstreamHeaders.set("range", range);
+    logger.info(`Forwarding range request: ${range}`);
+  }
+
+  try {
+    const upstreamResponse = await fetch(internalUrl, {
+      headers: upstreamHeaders,
+    });
+
+    if (!upstreamResponse.ok) {
       logger.error("Failed to fetch file from internal URL", {
         url: internalUrl,
-        status: response.status,
+        status: upstreamResponse.status,
       });
-      return new Response("Failed to fetch file", { status: response.status });
+      // Return the upstream error response directly
+      return new Response(upstreamResponse.body, {
+        status: upstreamResponse.status,
+        statusText: upstreamResponse.statusText,
+      });
     }
 
-    // Stream the response with appropriate headers
-    const contentType = response.headers.get("content-type") || "application/octet-stream";
-    const streamHeaders: Record<string, string> = {
-      "Content-Type": contentType,
-      "Content-Disposition": `attachment; filename="${encodeURIComponent(decodedFilename)}"`,
+    const clientHeaders = new Headers({
       "Access-Control-Allow-Origin": "*",
-      "Transfer-Encoding": "chunked",
-    };
-
-    return new Response(response.body, {
-      status: 200,
-      headers: streamHeaders,
+      "Accept-Ranges": "bytes",
+      "Content-Type": upstreamResponse.headers.get("Content-Type") || "application/octet-stream",
     });
+
+    const contentLength = upstreamResponse.headers.get("Content-Length");
+    if (contentLength) {
+      clientHeaders.set("Content-Length", contentLength);
+    }
+
+    const contentRange = upstreamResponse.headers.get("Content-Range");
+    if (contentRange) {
+      clientHeaders.set("Content-Range", contentRange);
+    }
+
+    return new Response(upstreamResponse.body, {
+      status: upstreamResponse.status,
+      statusText: upstreamResponse.statusText,
+      headers: clientHeaders,
+    });
+
   } catch (error) {
-    logger.error("Error proxying file", { filename: decodedFilename, error: String(error) });
-    return new Response("Internal server error", { status: 500 });
+    const errorDetails = error instanceof Error
+      ? { message: error.message, stack: error.stack }
+      : { error: String(error) };
+
+    logger.error("Error proxying file", { filename: decodedFilename, ...errorDetails });
+    return new Response("Internal Server Error", { status: 500 });
   }
 }

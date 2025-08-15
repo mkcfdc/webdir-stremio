@@ -125,15 +125,15 @@ export const handler = async (req: Request): Promise<Response> => {
     return await streamHandler(cfg, encoded, id);
   }
 
-  // Handle proxy: /{cfg}/proxy/{filename}
-  if (parts.length === 3 && parts[1] === "proxy") {
+  if (parts.length >= 3 && parts[1] === "proxy") {
     const cfg = parseUserConfig(parts[0]);
     if (!cfg) {
       logger.error("Invalid config for proxy route", { config: parts[0] });
       return new Response("Invalid config", { status: 400 });
     }
-    const filename = decodeURIComponent(parts[2]);
-    return await proxyHandler(cfg, filename);
+    const filename = parts.slice(2).join("/");
+
+    return await proxyHandler(req, cfg, filename);
   }
 
   // Return 404 for unknown routes
