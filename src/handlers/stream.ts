@@ -65,7 +65,6 @@ export async function streamHandler(cfg: Config, encoded: string, id: string): P
   return withCors(JSON.stringify(response));
 }
 
-// Proxy handler: Fetches and streams the file from the internal URL
 export async function proxyHandler(cfg: Config, filename: string): Promise<Response> {
   logger.info("📡 Proxying file request", { filename });
 
@@ -81,19 +80,16 @@ export async function proxyHandler(cfg: Config, filename: string): Promise<Respo
   let internalUrl: string | undefined;
   const cacheEntry = directoryCache.get(cfg.dashboardUrl);
   if (cacheEntry && Date.now() - cacheEntry.timestamp < CACHE_TTL) {
-    logger.debug("⚡️ Using cached file map for proxy");
+    logger.info("⚡️ Using cached file map for proxy");
     internalUrl = cacheEntry.fileMap[decodedFilename];
-  }
-
-  // Fallback to full crawl if cache miss or file not found
-  if (!internalUrl) {
-    logger.debug("🐌 Cache miss, fetching files for proxy...");
+  } else {
+    logger.info("🐌 Cache miss, fetching files for proxy...");
     const files = await getSeedboxFiles(cfg.dashboardUrl, auth);
     const match = files.find((file) => file.name === decodedFilename);
     internalUrl = match?.url;
   }
 
-  // Return 404 if file is not found
+  // Return 404 if file not found
   if (!internalUrl) {
     logger.warn("File not found to proxy", { filename: decodedFilename });
     return new Response("File not found", { status: 404 });
@@ -101,12 +97,15 @@ export async function proxyHandler(cfg: Config, filename: string): Promise<Respo
 
   // Fetch the file from the internal URL
   try {
-    const headers: Record<string, string> = {};
+    const headers: Record<string, string> = {
+      "Accept-Encoding": "identity", // Prevent compression issues
+      "Connection": "keep-alive",
+    };
     if (auth) {
       headers["Authorization"] = auth;
     }
 
-    const response = await fetch(internalUrl, { headers });
+    const response = await fetch(internalUrl, { headers, cache: "no-store", });
     if (!response.ok) {
       logger.error("Failed to fetch file from internal URL", {
         url: internalUrl,
@@ -117,13 +116,16 @@ export async function proxyHandler(cfg: Config, filename: string): Promise<Respo
 
     // Stream the response with appropriate headers
     const contentType = response.headers.get("content-type") || "application/octet-stream";
+    const streamHeaders: Record<string, string> = {
+      "Content-Type": contentType,
+      "Content-Disposition": `attachment; filename="${encodeURIComponent(decodedFilename)}"`,
+      "Access-Control-Allow-Origin": "*",
+      "Transfer-Encoding": "chunked",
+    };
+
     return new Response(response.body, {
       status: 200,
-      headers: {
-        "Content-Type": contentType,
-        "Content-Disposition": `attachment; filename="${encodeURIComponent(decodedFilename)}"`,
-        "Access-Control-Allow-Origin": "*", // Ensure CORS compatibility
-      },
+      headers: streamHeaders,
     });
   } catch (error) {
     logger.error("Error proxying file", { filename: decodedFilename, error: String(error) });
