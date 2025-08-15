@@ -12,4 +12,4 @@ ENV ENV=production
 EXPOSE 8080
 USER deno
 
-CMD ["run", "--allow-net", "--allow-env", "main.ts"]
+CMD ["run", "--allow-net", "--allow-env", "src/main.ts"]

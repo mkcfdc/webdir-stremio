@@ -4,7 +4,9 @@ import {
   manifestHandler,
   metaHandler,
   streamHandler,
+  proxyHandler,
 } from "./index.ts";
+
 import {
   type Config,
   logger,
@@ -13,19 +15,24 @@ import {
   withCors,
 } from "../utils/index.ts";
 
-export const handler = async (req: Request) => {
+// Main request handler for routing incoming requests
+export const handler = async (req: Request): Promise<Response> => {
   logger.info("🌐 Incoming request", { method: req.method, url: req.url });
 
   const url = new URL(req.url);
   const path = url.pathname;
   const parts = path.split("/").filter(Boolean);
 
+  // Handle CORS preflight requests
   if (req.method === "OPTIONS") {
     return withCors("", 204);
   }
 
+  // Handle configuration form
   if (path === "/configure") {
-    if (req.method === "GET") return configureFormHtml();
+    if (req.method === "GET") {
+      return configureFormHtml();
+    }
     if (req.method === "POST") {
       const form = await req.formData();
       const cfg: Partial<Config> = {
@@ -48,14 +55,16 @@ export const handler = async (req: Request) => {
     }
   }
 
-  // /{cfg}/manifest.json
+  // Handle manifest: /{cfg}/manifest.json
   if (parts.length === 2 && parts[1] === "manifest.json") {
     const cfg = parseUserConfig(parts[0]);
-    if (!cfg) return new Response("Invalid config", { status: 400 });
+    if (!cfg) {
+      return new Response("Invalid config", { status: 400 });
+    }
     return manifestHandler();
   }
 
-  // /{cfg}/catalog/other/{id}.json
+  // Handle catalog: /{cfg}/catalog/other/{id}.json
   if (
     parts.length === 4 &&
     parts[1] === "catalog" &&
@@ -63,9 +72,13 @@ export const handler = async (req: Request) => {
     parts[3].endsWith(".json")
   ) {
     const cfg = parseUserConfig(parts[0]);
-    if (!cfg) return new Response("Invalid config", { status: 400 });
+    if (!cfg) {
+      return new Response("Invalid config", { status: 400 });
+    }
     return await catalogHandler(cfg);
   }
+
+  // Handle catalog search: /{cfg}/catalog/other/search={query}.json
   if (
     parts.length === 5 &&
     parts[1] === "catalog" &&
@@ -74,14 +87,14 @@ export const handler = async (req: Request) => {
     parts[4].endsWith(".json")
   ) {
     const cfg = parseUserConfig(parts[0]);
-    if (!cfg) return new Response("Invalid config", { status: 400 });
-
-    const raw = parts[4].slice("search=".length, -5);
-
-    return await catalogHandler(cfg, raw);
+    if (!cfg) {
+      return new Response("Invalid config", { status: 400 });
+    }
+    const query = parts[4].slice("search=".length, -5);
+    return await catalogHandler(cfg, query);
   }
 
-  // /{cfg}/meta/other/{id}.json
+  // Handle meta: /{cfg}/meta/other/{id}.json
   if (
     parts.length === 4 &&
     parts[1] === "meta" &&
@@ -89,12 +102,14 @@ export const handler = async (req: Request) => {
     parts[3].endsWith(".json")
   ) {
     const cfg = parseUserConfig(parts[0]);
-    if (!cfg) return new Response("Invalid config", { status: 400 });
+    if (!cfg) {
+      return new Response("Invalid config", { status: 400 });
+    }
     const id = decodeURIComponent(parts[3].slice(0, -5));
     return await metaHandler(cfg, id);
   }
 
-  // /{cfg}/stream/other/{id}.json
+  // Handle stream: /{cfg}/stream/other/{id}.json
   if (
     parts.length === 4 &&
     parts[1] === "stream" &&
@@ -102,10 +117,25 @@ export const handler = async (req: Request) => {
     parts[3].endsWith(".json")
   ) {
     const cfg = parseUserConfig(parts[0]);
-    if (!cfg) return new Response("Invalid config", { status: 400 });
+    const encoded = parts[0];
+    if (!cfg) {
+      return new Response("Invalid config", { status: 400 });
+    }
     const id = decodeURIComponent(parts[3].slice(0, -5));
-    return await streamHandler(cfg, id);
+    return await streamHandler(cfg, encoded, id);
   }
 
+  // Handle proxy: /{cfg}/proxy/{filename}
+  if (parts.length === 3 && parts[1] === "proxy") {
+    const cfg = parseUserConfig(parts[0]);
+    if (!cfg) {
+      logger.error("Invalid config for proxy route", { config: parts[0] });
+      return new Response("Invalid config", { status: 400 });
+    }
+    const filename = decodeURIComponent(parts[2]);
+    return await proxyHandler(cfg, filename);
+  }
+
+  // Return 404 for unknown routes
   return new Response("Not found", { status: 404 });
 };

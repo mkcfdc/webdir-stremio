@@ -1,6 +1,6 @@
 {
   "tasks": {
-    "dev": "PORT=8080 deno run --watch --allow-env --env-file=.env --allow-net main.ts"
+    "dev": "PORT=8080 deno run --watch --allow-env --env-file=.env --allow-net src/main.ts"
   },
   "imports": {
     "@std/log": "jsr:@std/log@^0.224.14",

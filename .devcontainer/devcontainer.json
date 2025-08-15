@@ -1,27 +1,44 @@
 {
-	"name": "Deno",
+	"name": "Deno Development",
 	"build": {
 		"dockerfile": "Dockerfile"
 	},
-
-	// Features to add to the dev container. More info: https://containers.dev/features.
-	// "features": {},
-
-	// Use 'forwardPorts' to make a list of ports inside the container available locally.
-	// "forwardPorts": [],
-
-	// Use 'postCreateCommand' to run commands after the container is created.
-	// "postCreateCommand": "yarn install",
-
-	// Configure tool-specific properties.
+	"features": {
+		"ghcr.io/devcontainers/features/node:1": {
+			"version": "20"
+		},
+		"ghcr.io/devcontainers/features/git:1": {}
+	},
+	"forwardPorts": [8000, 8080],
+	"postCreateCommand": "deno --version && deno cache main.ts",
 	"customizations": {
 		"vscode": {
 			"extensions": [
-				"justjavac.vscode-deno-extensionpack"
-			]
+				"deno.vscode-deno",
+				"esbenp.prettier-vscode",
+				"dbaeumer.vscode-eslint",
+				"GitHub.copilot",
+				"PKief.material-icon-theme"
+			],
+			"settings": {
+				"deno.enable": true,
+				"deno.lint": true,
+				"deno.unstable": true,
+				"editor.defaultFormatter": "esbenp.prettier-vscode",
+				"editor.formatOnSave": true,
+				"[typescript]": {
+					"editor.defaultFormatter": "esbenp.prettier-vscode"
+				},
+				"editor.tabSize": 2,
+				"files.autoSave": "onFocusChange"
+			}
 		}
-	}
-
-	// Uncomment to connect as root instead. More info: https://aka.ms/dev-containers-non-root.
-	// "remoteUser": "root"
+	},
+	"remoteUser": "node",
+	"containerEnv": {
+		"DENO_DIR": "/home/node/.deno"
+	},
+	"mounts": [
+		"source=${localWorkspaceFolder}/.deno,target=/home/node/.deno,type=bind,consistency=cached"
+	]
 }
