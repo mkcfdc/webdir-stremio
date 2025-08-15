@@ -1,4 +1,4 @@
-import type { Config } from "../utils/parseUserConfig.ts";
+import type { Config } from "../utils/index.ts";
 
 export function configureFormHtml(
   message = "",

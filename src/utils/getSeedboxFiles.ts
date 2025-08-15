@@ -1,18 +1,6 @@
 import { load } from "cheerio";
-import { logger } from "./logger.ts";
-import { isAVideoFile } from "./misc.ts";
-
-interface SeedboxFile {
-  name: string;
-  url: string;
-  mtime: number;
-}
-
-interface CacheEntry {
-  timestamp: number;
-  files: SeedboxFile[];
-  fileMap: Record<string, string>;
-}
+import { logger, isAVideoFile } from "./index.ts";
+import type { SeedboxFile, CacheEntry } from "../types/types.ts";
 
 export const MAX_CRAWL_DEPTH = 3;
 export const CACHE_TTL = 5 * 60 * 1000; // 5 minutes

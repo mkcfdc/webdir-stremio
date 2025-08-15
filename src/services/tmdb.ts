@@ -1,8 +1,8 @@
-import { logger } from "../utils/logger.ts";
+import { logger } from "../utils/index.ts";
 
 // Utility function to fetch TMDb data
 export async function getTmdbData(query: string, type: "movie" | "tv") {
-  const apiKey = Deno.env.get("TMDB_API_KEY"); // Make sure to set this environment variable
+  const apiKey = Deno.env.get("TMDB_API_KEY"); 
   if (!apiKey) {
     logger.error("TMDB_API_KEY not set in environment variables");
     return null;

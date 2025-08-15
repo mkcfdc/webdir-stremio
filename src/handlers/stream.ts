@@ -1,17 +1,6 @@
-import { logger } from "../utils/logger.ts";
-import type { Config } from "../utils/parseUserConfig.ts";
-import { toBase64 } from "../utils/misc.ts";
-import { getSeedboxFiles, directoryCache, CACHE_TTL } from "../utils/getSeedboxFiles.ts";
-import { withCors } from "../utils/withCors.ts";
-
-interface Stream {
-  title: string;
-  url: string;
-}
-
-interface StreamResponse {
-  streams: Stream[];
-}
+import { logger, toBase64, getSeedboxFiles, directoryCache, CACHE_TTL, withCors } from "../utils/index.ts";
+import type { Config } from "../utils/index.ts";
+import type { StreamResponse } from "../types/types.ts";
 
 const PROXY_BASE_URL = Deno.env.get("PROXY_BASE_URL") || "http://localhost:8080";
 

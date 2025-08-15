@@ -1,5 +1,4 @@
-import { logger } from "../utils/logger.ts";
-import { withCors } from "../utils/withCors.ts";
+import { logger, withCors } from "../utils/index.ts";
 
 export function manifestHandler(): Response {
   logger.info("🚀 Serving manifest");

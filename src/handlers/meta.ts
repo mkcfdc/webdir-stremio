@@ -1,28 +1,8 @@
-import { directoryCache, getSeedboxFiles, CACHE_TTL } from "../utils/getSeedboxFiles.ts";
-import { logger } from "../utils/logger.ts";
-import type { Config } from "../utils/parseUserConfig.ts";
-import { toBase64 } from "../utils/misc.ts";
-import { withCors } from "../utils/withCors.ts";
-import { parseName } from "../utils/parseName.ts";
+import { logger, toBase64, withCors, parseName, directoryCache, getSeedboxFiles, CACHE_TTL } from "../utils/index.ts";
+import type { Config } from "../utils/index.ts";
+import type { VideoEntry, Meta } from "../types/types.ts";
+
 import { getTmdbData } from "../services/tmdb.ts";
-
-// Define the structure of a video entry
-interface VideoEntry {
-  id: string;
-  title: string;
-}
-
-// Define the structure of the meta response
-interface Meta {
-  id: string;
-  type: string;
-  name: string;
-  poster: string;
-  background?: string;
-  description?: string;
-  genres?: string[];
-  videos: VideoEntry[];
-}
 
 export async function metaHandler(cfg: Config, id: string): Promise<Response> {
   logger.info("🔍 Processing meta request", { id });

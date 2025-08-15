@@ -1,12 +1,5 @@
-import { logger } from "./logger.ts";
-import { fromBase64 } from "./misc.ts";
-
-
-export interface Config {
-  dashboardUrl: string;
-  username: string;
-  password: string;
-}
+import { logger, fromBase64 } from "./index.ts";
+import type { Config } from "../types/types.ts";
 
 export function parseUserConfig(encoded: string): Config | null {
   try {

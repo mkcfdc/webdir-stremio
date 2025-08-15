@@ -1,28 +1,13 @@
 // deno-lint-ignore-file no-explicit-any
-import { logger } from "../utils/logger.ts";
-import type { Config } from "../utils/parseUserConfig.ts";
-import { withCors } from "../utils/withCors.ts";
-import { toBase64 } from "../utils/misc.ts";
-import { getSeedboxFiles } from "../utils/getSeedboxFiles.ts";
-import { isAVideoFile } from "../utils/misc.ts";
-import { parseName } from "../utils/parseName.ts";
+import { logger, withCors, toBase64, getSeedboxFiles, isAVideoFile, parseName } from "../utils/index.ts";
+import type { Config } from "../utils/index.ts";
+import type { FolderMeta } from "../types/types.ts";
+
 import { getTmdbData } from "../services/tmdb.ts";
 
 // In-memory cache for TMDb data (expires after 1 hour)
 const tmdbCache = new Map<string, { data: any; timestamp: number }>();
 const CACHE_TTL = 60 * 60 * 1000; // 1 hour in milliseconds
-
-interface FolderMeta {
-  id: string;
-  type: "movie" | "tv" | "other";
-  name: string;
-  poster: string;
-  background?: string;
-  description?: string;
-  files: string[];
-  releaseDate?: string;
-  genres?: string[];
-}
 
 export async function catalogHandler(
   cfg: Config,
